@@ -1,83 +1,101 @@
-import re
-from functools import lru_cache
+from typing import Literal
 
 import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from phase1 import load, sma_cross
-from phase2 import sharpe, max_dd, monte_carlo, decide
+import data
+from core import forward_check, validate as run_validate
 
 app = FastAPI(title="VerityQuant Engine")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:5000"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://localhost:5001"],
+                   allow_methods=["*"], allow_headers=["*"])
 
-DISCLAIMER = ("Educational tool, not investment advice. A DEPLOY verdict does not "
-              "guarantee future profit. Past performance does not ensure future returns.")
+TICKER_RE = r"^[A-Za-z0-9.^&-]{1,20}$"
+RANGES = {"1m": 21, "6m": 126, "1y": 252, "5y": 1260, "max": 10**6}
+
 
 class ValidateRequest(BaseModel):
-    ticker: str = Field(default="^NSEI", description="e.g. ^NSEI, RELIANCE.NS")
-    fast: int = Field(default=20, ge=2, le=100)
-    slow: int = Field(default=50, ge=5, le=300)
+    ticker: str = Field(default="^NSEI", pattern=TICKER_RE)
+    strategy: Literal["sma_cross", "rsi_reversion", "breakout"] = "sma_cross"
+    params: dict[str, float] = {}
     split: float = Field(default=0.7, ge=0.5, le=0.9)
+    years: int = Field(default=0, ge=0, le=30)
+    cost_bps: float = Field(default=10, ge=0, le=100)
+    capital: float = Field(default=100000, ge=1000, le=1e9)
 
-@lru_cache(maxsize=32)
-def cached_load(ticker: str):
-    return load(ticker)   # cached until the server restarts; we add proper caching later
 
-def neighbours(f, s):
-    fs = {max(2, int(round(f * m))) for m in (0.8, 1.0, 1.2)}
-    ss = {max(3, int(round(s * m))) for m in (0.8, 1.0, 1.2)}
-    return [(a, b) for a in fs for b in ss if a < b and (a, b) != (f, s)]
+def _prices(ticker):
+    try:
+        return data.load_prices(ticker)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(502, f"Could not download price data right now: {e}")
+
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
 
+
 @app.post("/validate")
 def validate(req: ValidateRequest):
-    if req.fast >= req.slow:
-        raise HTTPException(400, "fast must be smaller than slow")
-    if not re.fullmatch(r"[A-Za-z0-9.^&-]{1,20}", req.ticker):
-        raise HTTPException(400, "Invalid ticker format")
-
+    df = _prices(req.ticker)
     try:
-        df = cached_load(req.ticker)
-    except Exception as e:
-        raise HTTPException(502, f"Could not download data: {e}")
-    if len(df) < 800:
-        raise HTTPException(400, "Not enough price history for this ticker")
+        result = run_validate(df, req.strategy, req.params, req.split, req.cost_bps, req.capital, req.years)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    result["ticker"] = req.ticker
+    return result
 
-    k = int(len(df) * req.split)
-    r = sma_cross(df, req.fast, req.slow)
-    is_net, oos_net = r.net.iloc[:k], r.net.iloc[k:]
-    is_sh, oos_sh = sharpe(is_net), sharpe(oos_net)
-    bh_sh = sharpe(r.mkt.iloc[k:])
 
-    nb = []
-    for a, b in neighbours(req.fast, req.slow):
-        nb.append(sharpe(sma_cross(df, a, b).net.iloc[:k]))
-    sens = (float(np.mean(nb)) / is_sh) if (is_sh > 0 and nb) else 0.0
-
-    p5, med = monte_carlo(oos_net)
-    verdict, reasons = decide(is_sh, oos_sh, max_dd(oos_net), sens, p5, bh_sh)
-
+@app.get("/market")
+def market(ticker: str = Query(pattern=TICKER_RE), range: Literal["1m", "6m", "1y", "5y", "max"] = "1y"):
+    df = _prices(ticker)
+    sub = df.iloc[-RANGES[range]:]
+    close = sub["Close"]
+    idx = np.unique(np.linspace(0, len(sub) - 1, min(len(sub), 300)).astype(int))
+    prev = float(df["Close"].iloc[-2]) if len(df) > 1 else float(close.iloc[-1])
+    last = float(df["Close"].iloc[-1])
     return {
-        "ticker": req.ticker,
-        "params": {"fast": req.fast, "slow": req.slow, "split": req.split},
-        "data": {"start": str(df.index[0].date()), "end": str(df.index[-1].date()),
-                 "days": int(len(df)), "split_date": str(df.index[k].date())},
-        "in_sample": {"sharpe": round(is_sh, 2), "max_drawdown": round(max_dd(is_net), 3)},
-        "out_of_sample": {"sharpe": round(oos_sh, 2), "max_drawdown": round(max_dd(oos_net), 3),
-                          "buy_hold_sharpe": round(bh_sh, 2)},
-        "sensitivity": round(sens, 2),
-        "monte_carlo": {"p5_return": round(p5, 3), "median_return": round(med, 3)},
-        "verdict": verdict,
-        "reasons": reasons,
-        "disclaimer": DISCLAIMER,
+        "ticker": ticker,
+        "range": range,
+        "last": round(last, 2),
+        "change": round(last - prev, 2),
+        "change_pct": round((last / prev - 1) * 100, 2) if prev else 0.0,
+        "high": round(float(close.max()), 2),
+        "low": round(float(close.min()), 2),
+        "as_of": str(df.index[-1].date()),
+        "delayed": True,
+        "points": [{"d": str(sub.index[i].date()), "c": round(float(close.iloc[i]), 2)} for i in idx],
     }
+
+
+@app.get("/news")
+def news(ticker: str = Query(pattern=TICKER_RE), name: str | None = Query(default=None, max_length=60)):
+    return data.get_news(ticker, name)
+
+
+@app.get("/search")
+def search(q: str = Query(min_length=2, max_length=40)):
+    return data.search_symbols(q)
+
+
+class ForwardRequest(BaseModel):
+    ticker: str = Field(pattern=TICKER_RE)
+    strategy: Literal["sma_cross", "rsi_reversion", "breakout"]
+    params: dict[str, float] = {}
+    as_of: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    cost_bps: float = Field(default=10, ge=0, le=100)
+    capital: float = Field(default=100000, ge=1000, le=1e9)
+
+
+@app.post("/forward")
+def forward(req: ForwardRequest):
+    df = _prices(req.ticker)
+    try:
+        return forward_check(df, req.strategy, req.params, req.as_of, req.cost_bps, req.capital)
+    except ValueError as e:
+        raise HTTPException(400, str(e))

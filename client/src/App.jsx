@@ -1,108 +1,47 @@
-import { useEffect, useState } from "react";
-import { api, getToken, getSavedUser, saveSession, clearSession } from "./api";
-import AuthForm from "./AuthForm";
-import Analyze from "./Analyze";
-import History from "./History";
-import Profile from "./Profile";
-import Legal from "./Legal";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { useAuth } from "./auth";
+import "./theme.update.css";
+import Landing from "./pages/Landing";
+import { Login, Register } from "./pages/Auth";
+import Onboarding from "./pages/Onboarding";
+import Shell from "./pages/Shell";
+import Dashboard from "./pages/Dashboard";
+import Analyze from "./pages/Analyze";
+import History from "./pages/History";
+import Profile from "./pages/Profile";
+import Legal from "./pages/Legal";
 
-const LEGAL = ["terms", "privacy", "cookies", "disclaimer"];
+function Splash() { return <div className="authpage"><div className="skel" style={{ width: 160, height: 18 }} /></div>; }
 
-function Logo({ onClick }) {
-  const [ok, setOk] = useState(true);
-  return (
-    <div className="logo" onClick={onClick}>
-      {ok
-        ? <img src="/logo.png" alt="VerityQuant logo" onError={() => setOk(false)} />
-        : <span className="logo-mark">V</span>}
-      <span className="logo-text">Verity<b>Quant</b></span>
-    </div>
-  );
+function Protected({ children }) {
+  const { user, ready } = useAuth();
+  const loc = useLocation();
+  if (!ready) return <Splash />;
+  if (!user) return <Navigate to="/login" state={{ from: loc.pathname }} replace />;
+  return children;
+}
+function Guest({ children }) {
+  const { user, ready } = useAuth();
+  if (!ready) return <Splash />;
+  return user ? <Navigate to="/app" replace /> : children;
 }
 
 export default function App() {
-  const [user, setUser] = useState(getSavedUser);
-  const [page, setPage] = useState("analyze");
-
-  useEffect(() => {
-    const onLogout = () => { clearSession(); setUser(null); };
-    window.addEventListener("vq-logout", onLogout);
-    return () => window.removeEventListener("vq-logout", onLogout);
-  }, []);
-
-  useEffect(() => {
-    if (!getToken()) return;
-    api("/me").then((u) => { saveSession(getToken(), u); setUser(u); }).catch(() => {});
-  }, []);
-
-  const go = (p) => { setPage(p); window.scrollTo(0, 0); };
-  const logout = () => { clearSession(); setUser(null); go("analyze"); };
-  const isLegal = LEGAL.includes(page);
-
   return (
-    <div className="app">
-      <header className="topbar">
-        <div className="wrap">
-          <Logo onClick={() => go("analyze")} />
-          {user && (
-            <nav>
-              {[["analyze", "Analyze"], ["history", "History"], ["profile", "Profile"]].map(([k, l]) => (
-                <button key={k} className={"navlink" + (page === k ? " active" : "")} onClick={() => go(k)}>{l}</button>
-              ))}
-              <button className="navlink" onClick={logout}>Log out</button>
-            </nav>
-          )}
-        </div>
-      </header>
-
-      <main className="wrap grow">
-        {isLegal && <Legal page={page} onBack={() => go("analyze")} />}
-        {!isLegal && !user && <AuthForm onAuth={(u) => { setUser(u); go("analyze"); }} onNavigate={go} />}
-        {!isLegal && user && (
-          <>
-            {!user.goal && page !== "profile" && (
-              <div className="nudge">
-                Tell us your goal and comfort with losses to get tips that fit you.{" "}
-                <a href="#" onClick={(e) => { e.preventDefault(); go("profile"); }}>Complete your profile</a>
-              </div>
-            )}
-            <div hidden={page !== "analyze"}><Analyze user={user} /></div>
-            {page === "history" && <History />}
-            {page === "profile" && <Profile user={user} onSaved={setUser} onDeleted={logout} />}
-          </>
-        )}
-      </main>
-
-      <footer className="footer">
-        <div className="wrap footer-grid">
-          <div>
-            <Logo onClick={() => go("analyze")} />
-            <p className="muted">Check a trading idea on data it has never seen, before you risk real money.</p>
-          </div>
-          <div>
-            <h4>Product</h4>
-            <button className="linkbtn" onClick={() => go("analyze")}>Analyze</button>
-            <button className="linkbtn" onClick={() => go("history")}>History</button>
-          </div>
-          <div>
-            <h4>Legal</h4>
-            {LEGAL.map((k) => (
-              <button key={k} className="linkbtn" onClick={() => go(k)}>
-                {{ terms: "Terms of Use", privacy: "Privacy Policy", cookies: "Cookies", disclaimer: "Risk disclaimer" }[k]}
-              </button>
-            ))}
-          </div>
-          <div>
-            <h4>Contact</h4>
-            <p className="muted">[support email here]</p>
-          </div>
-        </div>
-        <div className="wrap">
-          <p className="muted small">
-            Educational tool, not investment advice. Investments in securities markets are subject to market risks. Past performance does not guarantee future results.
-          </p>
-        </div>
-      </footer>
-    </div>
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      <Route path="/login" element={<Guest><Login /></Guest>} />
+      <Route path="/register" element={<Guest><Register /></Guest>} />
+      <Route path="/signup" element={<Navigate to="/register" replace />} />
+      <Route path="/legal/:page" element={<Legal />} />
+      <Route path="/onboarding" element={<Protected><Onboarding /></Protected>} />
+      <Route path="/app" element={<Protected><Shell /></Protected>}>
+        <Route index element={<Dashboard />} />
+        <Route path="analyze" element={<Analyze />} />
+        <Route path="history" element={<History />} />
+        <Route path="profile" element={<Profile />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }

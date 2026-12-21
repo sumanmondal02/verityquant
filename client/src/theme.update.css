@@ -1,0 +1,30 @@
+/* Update 2: loaded after theme.css, so these rules win. */
+
+/* Pop-ups: solid panel and a blurred backdrop, so nothing shows through */
+.modal-back { background: rgba(3, 5, 8, .74); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.card.modal { background: #0f1418; border-color: var(--line2); box-shadow: 0 30px 80px rgba(0, 0, 0, .7); max-height: 88vh; overflow: auto; }
+
+/* Login and register: form on the left, brand panel on the right */
+.authsplit { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+.authleft { padding: 28px clamp(24px, 6vw, 84px) 40px; display: flex; flex-direction: column; }
+.authform { margin: auto 0; max-width: 520px; width: 100%; display: grid; gap: 22px; padding: 28px 0; }
+.authform h2 { font-size: clamp(2rem, 4vw, 2.9rem); }
+.authform .input { height: 54px; font-size: 1rem; }
+.authform .pw .input { padding-right: 52px; }
+.authright { position: relative; overflow: hidden; border-left: 1px solid var(--line); display: grid; place-items: center; padding: 48px;
+  background: radial-gradient(40rem 26rem at 85% 8%, rgba(31, 209, 138, .17), transparent 60%), radial-gradient(34rem 24rem at 15% 100%, rgba(255, 107, 122, .08), transparent 60%), #070a0d; }
+.authright .inner { max-width: 500px; display: grid; gap: 22px; }
+.authright img { width: min(280px, 70%); }
+.mobilelogo { display: none; }
+@media (max-width: 900px) { .authsplit { grid-template-columns: 1fr; } .authright { display: none; } .mobilelogo { display: block; } }
+
+/* News badges */
+.nbadge { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line2); font-size: .72rem; color: var(--muted); }
+.nbadge.direct { border-color: rgba(31, 209, 138, .5); color: var(--brand); }
+
+/* Chart zoom */
+.zoombar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.zoomable { cursor: crosshair; user-select: none; -webkit-user-select: none; }
+
+.card.modal.wide { width: min(760px, 100%); }
+.zoomable svg, .zoomable .recharts-wrapper, .zoomable *:focus, .zoomable *:focus-visible { outline: none !important; }
