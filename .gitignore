@@ -3,7 +3,7 @@ venv/
 node_modules/
 data/cache/
 .venv/
-.vscode
+.vscode/
 __pycache__/
 .pytest_cache/
 data_cache/
