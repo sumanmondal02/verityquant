@@ -53,6 +53,22 @@ def is_indian(symbol):
     return symbol.endswith((".NS", ".BO")) or symbol.upper().startswith(INDIAN_INDEX_PREFIXES)
 
 
+_CURRENCY = {}
+
+
+def get_currency(symbol):
+    if symbol in _CURRENCY:
+        return _CURRENCY[symbol]
+    cur = None
+    try:
+        cur = yf.Ticker(symbol).fast_info["currency"]
+    except Exception:
+        pass
+    cur = cur or ("INR" if is_indian(symbol) else None)
+    _CURRENCY[symbol] = cur
+    return cur
+
+
 def search_symbols(q, limit=8):
     """Companies, ETFs and indices from any exchange. Indian listings are tagged so the UI can label the rest."""
     out = []

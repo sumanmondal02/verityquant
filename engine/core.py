@@ -82,21 +82,21 @@ def decide(is_sh, oos_sh, oos_dd, sens, mc_p5, bh_sh, oos_trades):
     ratio = oos_sh / is_sh if is_sh > 0 else 0
     beats_bh = oos_sh >= bh_sh
     few = oos_trades < 5
-    reasons = [f"On unseen data, its score was {ratio:.0%} of its score on the tuning data."]
+    reasons = [f"On held-back data, its score was {ratio:.0%} of its score on the tuning data."]
     if not beats_bh:
-        reasons.append(f"On unseen data it did worse than simply holding ({oos_sh:.2f} vs {bh_sh:.2f}).")
+        reasons.append(f"On held-back data it did worse than simply holding ({oos_sh:.2f} vs {bh_sh:.2f}).")
     if oos_sh <= 0:
-        reasons.append("It lost money on unseen data.")
+        reasons.append("It lost money on held-back data.")
     elif oos_sh < 0.5:
-        reasons.append(f"Its unseen-data score ({oos_sh:.2f}) is below the 0.5 we want before saying DEPLOY.")
+        reasons.append(f"Its held-back-data score ({oos_sh:.2f}) is below the 0.5 we want before saying DEPLOY.")
     if oos_dd < -0.25:
-        reasons.append(f"Its worst fall on unseen data was {oos_dd:.0%}.")
+        reasons.append(f"Its worst fall on held-back data was {oos_dd:.0%}.")
     if sens < 0.7:
         reasons.append(f"Nearby settings do much worse (stability {sens:.2f}), so the result may be luck.")
     if mc_p5 <= 0:
-        reasons.append("In unlucky replays of the unseen period, it loses money.")
+        reasons.append("In unlucky replays of the test period, it loses money.")
     if few:
-        reasons.append(f"Only {oos_trades} trades happened on unseen data. That is too few to judge.")
+        reasons.append(f"Only {oos_trades} trades happened on held-back data. That is too few to judge.")
     if oos_sh <= 0 or oos_dd < -0.35 or ratio < 0.3:
         verdict = "REJECT"
     elif (ratio >= 0.6 and sens >= 0.7 and mc_p5 > 0 and oos_dd > -0.25

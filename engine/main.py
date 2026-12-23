@@ -69,6 +69,7 @@ def market(ticker: str = Query(pattern=TICKER_RE), range: Literal["1m", "6m", "1
         "low": round(float(close.min()), 2),
         "as_of": str(df.index[-1].date()),
         "delayed": True,
+        "currency": data.get_currency(ticker),
         "points": [{"d": str(sub.index[i].date()), "c": round(float(close.iloc[i]), 2)} for i in idx],
     }
 

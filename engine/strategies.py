@@ -60,7 +60,7 @@ STRATEGIES = {
         "fn": sma_cross,
         "params": [_p("fast", 2, 100, 20), _p("slow", 5, 300, 50)],
         "valid": lambda p: p["fast"] < p["slow"],
-        "rule": "fast average must be smaller than slow average",
+        "rule": "short-term average must be smaller than slow average",
     },
     "rsi_reversion": {
         "label": "Dip buyer (RSI mean reversion)",
