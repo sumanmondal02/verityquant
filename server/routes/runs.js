@@ -63,7 +63,7 @@ router.patch("/runs/:id", wrap(async (req, res) => {
   const parsed = z.object({ note: z.string().max(500) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Notes can be up to 500 characters" });
   const run = await BacktestRun.findOneAndUpdate(
-    { _id: req.params.id, userId: req.userId }, { note: parsed.data.note }, { new: true }).select("note");
+    { _id: req.params.id, userId: req.userId }, { note: parsed.data.note }, { returnDocument: "after" }).select("note");
   if (!run) return res.status(404).json({ error: "Analysis not found" });
   res.json({ note: run.note });
 }));

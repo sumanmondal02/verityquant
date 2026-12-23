@@ -49,7 +49,7 @@ router.patch("/", wrap(async (req, res) => {
     if (age < 18) return res.status(400).json({ error: "You must be 18 or older to use VerityQuant" });
     set.dateOfBirth = new Date(parsed.data.dateOfBirth);
   }
-  const u = await User.findByIdAndUpdate(req.userId, set, { new: true });
+  const u = await User.findByIdAndUpdate(req.userId, set, { returnDocument: "after" });
   if (!u) return res.status(404).json({ error: "Account not found" });
   res.json(publicUser(u));
 }));
@@ -60,7 +60,7 @@ router.patch("/profile", wrap(async (req, res) => {
   const set = {};
   for (const [k, v] of Object.entries(parsed.data)) set["profile." + k] = v;
   if (parsed.data.experience) set.experienceLevel = LEVEL[parsed.data.experience];
-  const u = await User.findByIdAndUpdate(req.userId, { $set: set }, { new: true });
+  const u = await User.findByIdAndUpdate(req.userId, { $set: set }, { returnDocument: "after" });
   if (!u) return res.status(404).json({ error: "Account not found" });
   res.json(publicUser(u));
 }));

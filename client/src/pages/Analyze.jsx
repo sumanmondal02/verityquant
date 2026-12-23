@@ -37,7 +37,7 @@ const VERDICT = {
   REJECT: { Icon: FiXCircle, title: "Not reliable yet" },
 };
 
-export function Report({ run, explain }) {
+export function Report({ run, explain, onRetry }) {
   const r = run.result;
   if (!r.chart || !r.out_of_sample || r.out_of_sample.final_value === undefined) {
     return <div className="card stack"><h3>This test is from an older version</h3><p className="muted">It was saved before full reports existed. Run it again from History using "Run again with these settings".</p></div>;
@@ -70,7 +70,7 @@ export function Report({ run, explain }) {
 
       <div className="card ai stack">
         <div className="row between"><h3 className="row" style={{ gap: 8 }}><FiCpu /> In plain words</h3>
-          {explain && <span className="pill">{explain.source === "ai" ? "AI-written (Gemini) · educational" : "Auto-written · educational"}</span>}</div>
+          {explain && <span className="row" style={{ gap: 8 }}><span className="pill">{explain.source === "ai" ? "AI-written (Gemini) · educational" : "Auto-written · educational"}</span>{explain.source === "rules" && onRetry && <button type="button" className="btn ghost sm" onClick={onRetry}>Try AI again</button>}</span>}</div>
         {!c && <div className="stack"><div className="skel" /><div className="skel" style={{ width: "85%" }} /><div className="skel" style={{ width: "70%" }} /></div>}
         {c && (<>
           <p>{c.summary}</p>
@@ -90,7 +90,7 @@ export function Report({ run, explain }) {
       </div>
 
       <div className="card">
-        <div className="row between" style={{ flexWrap: "wrap", marginBottom: 8 }}><h3>Your money over time</h3><span className="muted small">Shaded area: data the idea never saw</span></div>
+        <div className="row between" style={{ flexWrap: "wrap", marginBottom: 8 }}><h3>Your money over time</h3><span className="muted small">Shaded: the held-back test period (still past data)</span></div>
         <EquityChart chart={r.chart} />
       </div>
 
@@ -101,7 +101,7 @@ export function Report({ run, explain }) {
 
       <details className="card"><summary>Technical details</summary>
         <ul className="muted" style={{ marginTop: 8 }}>{r.reasons.map((x, n) => <li key={n}>{x}</li>)}</ul>
-        <p className="muted small" style={{ marginTop: 10 }}>Data {r.data.start} to {r.data.end}. Settings were tuned up to {r.data.split_date}; everything after is unseen. Tuning-period score {fmt(i.sharpe)}, unseen score {fmt(o.sharpe)}.</p>
+        <p className="muted small" style={{ marginTop: 10 }}>Data {r.data.start} to {r.data.end}. Settings were tuned up to {r.data.split_date}; everything after is the held-back test. Tuning-period score {fmt(i.sharpe)}, test score {fmt(o.sharpe)}.</p>
       </details>
       <p className="disclaimer muted small">{r.disclaimer}</p>
     </div>
@@ -179,7 +179,7 @@ export default function Analyze() {
           </motion.div>
         </AnimatePresence>
         <Field id="years" label="How much history" tip={<Tip k="years" />}><select id="years" className="input" value={f.years} onChange={(e) => set("years", e.target.value)}>{YEARS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
-        <Field id="split" label="History used for tuning" tip={<Tip k="split" />}><select id="split" className="input" value={f.split} onChange={(e) => set("split", e.target.value)}><option value="0.6">60%: longer unseen test</option><option value="0.7">70%: recommended</option><option value="0.8">80%: shorter unseen test</option></select></Field>
+        <Field id="split" label="History used to set up the idea" tip={<Tip k="split" />}><select id="split" className="input" value={f.split} onChange={(e) => set("split", e.target.value)}><option value="0.6">60%: longer test period</option><option value="0.7">70%: recommended</option><option value="0.8">80%: shorter test period</option></select></Field>
         <div className="two">
           <Field id="cost" label="Trading costs" tip={<Tip k="cost" />}><select id="cost" className="input" value={f.cost} onChange={(e) => set("cost", e.target.value)}>{COSTS.map(([v, l]) => <option key={v} value={v}>{l.split(" (")[0]}</option>)}</select></Field>
           <Field id="cap" label="Starting money" tip={<Tip k="capital" right />}><select id="cap" className="input" value={f.capital} onChange={(e) => set("capital", e.target.value)}>{CAPITALS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
@@ -191,7 +191,7 @@ export default function Analyze() {
 
       <div>
         {busy && <Progress step={step} />}
-        {!busy && run && <Report run={run} explain={explain} />}
+        {!busy && run && <Report run={run} explain={explain} onRetry={() => { setExplain(null); fetchExplain(run); }} />}
         {!busy && !run && (
           <div className="card stack">
             <h3>Your result will appear here</h3>

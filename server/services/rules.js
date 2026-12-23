@@ -11,10 +11,10 @@ function rulesExplain(run, user) {
   const headline = {
     DEPLOY: "This idea held up on data it had never seen.",
     MODIFY: "Some promise, but not ready for real money.",
-    REJECT: "This idea did not hold up on unseen data.",
+    REJECT: "This idea did not hold up on held-back data.",
   }[run.verdict];
 
-  const summary = `If you had started with ${inr(cap)} at the beginning of the unseen period, this idea would have ended near ${inr(o.final_value)}. Simply holding ${run.stockName || run.ticker} would have ended near ${inr(o.buy_hold_final_value)}. At its worst, the idea fell ${pct(Math.abs(dd))} from a peak.`;
+  const summary = `If you had started with ${inr(cap)} at the beginning of the test period, this idea would have ended near ${inr(o.final_value)}. Simply holding ${run.stockName || run.ticker} would have ended near ${inr(o.buy_hold_final_value)}. At its worst, the idea fell ${pct(Math.abs(dd))} from a peak.`;
 
   const meaning = [];
   if (o.sharpe <= 0) meaning.push("On newer data it lost money after costs. An idea that cannot earn on fresh data is not ready for real money.");

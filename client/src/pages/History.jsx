@@ -24,9 +24,9 @@ function Compare({ a, b, onClose }) {
   const rows = [
     ["Stock", (r) => r.stockName || nameOf(r.ticker)], ["Idea", (r) => strategyName(r.strategy)],
     ["Settings", (r) => Object.entries(r.params).map(([k, v]) => `${k} ${v}`).join(", ")], ["Verdict", (r) => r.verdict],
-    ["Score on unseen data", (r) => fmt(r.result.out_of_sample.sharpe)], ["Score on tuning data", (r) => fmt(r.result.in_sample.sharpe)],
+    ["Score on held-back data", (r) => fmt(r.result.out_of_sample.sharpe)], ["Score on tuning data", (r) => fmt(r.result.in_sample.sharpe)],
     ["Just holding", (r) => fmt(r.result.out_of_sample.buy_hold_sharpe)], ["Worst drop", (r) => pct(r.result.out_of_sample.max_drawdown)],
-    ["End money (unseen period)", (r) => inr(r.result.out_of_sample.final_value)], ["Steadiness", (r) => fmt(r.result.sensitivity)],
+    ["End money (test period)", (r) => inr(r.result.out_of_sample.final_value)], ["Steadiness", (r) => fmt(r.result.sensitivity)],
   ];
   return (
     <Modal onClose={onClose} wide>
@@ -100,7 +100,7 @@ export default function History() {
           <button className="btn ghost sm" disabled={sel.length !== 2} onClick={() => setCmp(true)}><FiColumns /> Compare ({sel.length}/2)</button>
         </div>
         <div className="tablewrap"><table>
-          <thead><tr><th></th><th>When</th><th>Stock</th><th>Idea and settings</th><th>Unseen score</th><th>Verdict</th></tr></thead>
+          <thead><tr><th></th><th>When</th><th>Stock</th><th>Idea and settings</th><th>Test score</th><th>Verdict</th></tr></thead>
           <tbody>
             {shown.map((r) => { const o = r.result.out_of_sample; return (
               <Fragment key={r._id}>

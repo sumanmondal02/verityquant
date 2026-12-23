@@ -76,7 +76,7 @@ export function EquityChart({ chart, height = 300 }) {
             <XAxis dataKey="d" tickFormatter={tick} minTickGap={50} {...AX} />
             <YAxis width={64} domain={["auto", "auto"]} tickFormatter={(v) => "₹" + (v >= 100000 ? (v / 100000).toFixed(1) + "L" : Math.round(v / 1000) + "k")} {...AX} />
             <Tooltip content={<Tip money />} />
-            {showUnseen && <ReferenceArea x1={unseenFrom} x2={data[data.length - 1].d} fill="#9d8cff" fillOpacity={0.08} label={{ value: "Unseen period", position: "insideTopRight", fill: "#9d8cff", fontSize: 11 }} />}
+            {showUnseen && <ReferenceArea x1={unseenFrom} x2={data[data.length - 1].d} fill="#9d8cff" fillOpacity={0.08} label={{ value: "Test period", position: "insideTopRight", fill: "#9d8cff", fontSize: 11 }} />}
             {drag && drag.a !== drag.b && <ReferenceArea x1={drag.a} x2={drag.b} fill="#1fd18a" fillOpacity={0.18} />}
             <Line type="monotone" dataKey="h" name="Just holding" stroke="#8794a1" strokeWidth={1.6} dot={false} isAnimationActive={false} />
             <Line type="monotone" dataKey="s" name="This idea" stroke="#1fd18a" strokeWidth={2.4} dot={false} isAnimationActive={false} />

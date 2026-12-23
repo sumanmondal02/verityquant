@@ -7,12 +7,13 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import { PriceChart, MiniBars } from "../charts";
 import { completion } from "../questions";
-import { getRecents, nameOf } from "../stocks";
+import { getRecents, isIndian, nameOf } from "../stocks";
 import { strategyName } from "../strategies";
 import StockSearch from "../StockSearch";
 import { CountUp, Page } from "../ui";
 import { fmt } from "../explain";
 
+const SYM = { INR: "₹", USD: "$", EUR: "€", GBP: "£", JPY: "¥" };
 const RANGES = [["1m", "1M"], ["6m", "6M"], ["1y", "1Y"], ["5y", "5Y"], ["max", "All"]];
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
 
@@ -46,6 +47,7 @@ export default function Dashboard() {
   list.forEach((r) => { mix[r.verdict] += 1; });
   const unique = new Set(list.map((r) => r.ticker));
   const up = mkt ? mkt.change >= 0 : true;
+  const cur = mkt ? (mkt.currency ? (SYM[mkt.currency] || mkt.currency + " ") : isIndian(mkt.ticker) ? "₹" : "") : "";
 
   return (
     <Page className="stack" >
@@ -74,12 +76,12 @@ export default function Dashboard() {
           {!mkt && !mErr && <div className="skel" style={{ height: 260 }} />}
           {mkt && (<>
             <div className="row" style={{ alignItems: "baseline", flexWrap: "wrap" }}>
-              <span className="num" style={{ fontSize: "2rem", fontWeight: 600 }}>{mkt.last.toLocaleString("en-IN")}</span>
-              <span className={"num " + (up ? "good" : "bad")}>{up ? "+" : ""}{mkt.change.toLocaleString("en-IN")} ({up ? "+" : ""}{mkt.change_pct}%)</span>
-              <span className="pill">Delayed data as of {mkt.as_of}</span>
+              <span className="num" style={{ fontSize: "2rem", fontWeight: 600 }}>{cur}{mkt.last.toLocaleString("en-IN")}</span>
+              <span className={"num " + (up ? "good" : "bad")}>{up ? "+" : ""}{cur}{mkt.change.toLocaleString("en-IN")} ({up ? "+" : ""}{mkt.change_pct}%)</span>
+              <span className="pill">{mkt.currency ? mkt.currency + " · " : ""}Delayed data as of {mkt.as_of}</span>
             </div>
             <PriceChart points={mkt.points} up={mkt.points.length < 2 || mkt.points[mkt.points.length - 1].c >= mkt.points[0].c} />
-            <div className="row small muted" style={{ gap: 22 }}><span>Range high {mkt.high.toLocaleString("en-IN")}</span><span>Range low {mkt.low.toLocaleString("en-IN")}</span></div>
+            <div className="row small muted" style={{ gap: 22 }}><span>Range high {cur}{mkt.high.toLocaleString("en-IN")}</span><span>Range low {cur}{mkt.low.toLocaleString("en-IN")}</span></div>
           </>)}
           <Link className="btn primary sm" style={{ justifySelf: "start" }} to="/app/analyze" state={{ stock: { symbol: ticker, name: nameOf(ticker) } }}>Test an idea on {nameOf(ticker)}</Link>
         </div>
@@ -96,7 +98,7 @@ export default function Dashboard() {
       <div className="card">
         <div className="row between"><h3>Recent tests</h3><Link to="/app/history" className="small">View all</Link></div>
         {runs && list.length === 0 && <p className="muted" style={{ marginTop: 10 }}>No tests yet. <Link to="/app/analyze">Run your first one</Link>. It takes about a minute.</p>}
-        {list.length > 0 && (<div className="tablewrap"><table><thead><tr><th>Stock</th><th>Idea</th><th>Unseen score</th><th>Verdict</th></tr></thead><tbody>
+        {list.length > 0 && (<div className="tablewrap"><table><thead><tr><th>Stock</th><th>Idea</th><th>Test score</th><th>Verdict</th></tr></thead><tbody>
           {list.slice(0, 5).map((r) => (<tr key={r._id}><td>{r.stockName || nameOf(r.ticker)}</td><td>{strategyName(r.strategy)}</td><td className="num">{fmt(r.result.out_of_sample.sharpe)}</td><td><span className={"badge " + r.verdict}>{r.verdict}</span></td></tr>))}
         </tbody></table></div>)}
       </div>
